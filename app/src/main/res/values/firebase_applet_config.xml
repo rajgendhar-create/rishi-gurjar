@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-lunoraca-e2d9acb6-d8c9-4bec-aaea-649eaebb64bc</string>
+    <string name="recaptcha_site_key" translatable="false">6LcYuhIuAAAAAELN9dhc3Q6wwtErKHsQ04qWKyui</string>
+</resources>

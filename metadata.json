@@ -1,0 +1,6 @@
+{
+  "name": "Lunora Cab",
+  "description": "Interactive 6-seater cab seat booking, full charter, PNR M-Ticket management, and express parcel service across Madhya Pradesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

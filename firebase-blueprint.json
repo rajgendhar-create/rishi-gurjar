@@ -1,0 +1,842 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Lunora Cab user profile, RBAC role, server-aggregated stats, and live telemetry",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Passenger full name"
+        },
+        "mobileNumber": {
+          "type": "string",
+          "description": "10-digit mobile number"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified email address"
+        },
+        "emergencyContactName": {
+          "type": "string",
+          "description": "Passenger emergency contact person full name"
+        },
+        "emergencyContactPhone": {
+          "type": "string",
+          "description": "Passenger emergency contact phone number"
+        },
+        "emergencyContactRelation": {
+          "type": "string",
+          "description": "Relationship to emergency contact (e.g. Family, Spouse, Parent, Friend)"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["CUSTOMER", "DRIVER", "OWNER"],
+          "description": "Server/admin-controlled RBAC role (defaults to CUSTOMER)"
+        },
+        "membershipType": {
+          "type": "string",
+          "enum": ["NONE", "YEARLY", "LIFETIME"],
+          "description": "Membership tier (NONE, YEARLY ₹1000, LIFETIME ₹5000)"
+        },
+        "hasCrown": {
+          "type": "boolean",
+          "description": "Whether the user has the Royal King's Crown"
+        },
+        "walletBalance": {
+          "type": "number",
+          "description": "Wallet balance in INR (0 by default, credited via PhonePe UTR)"
+        },
+        "totalBookingsCount": {
+          "type": "integer",
+          "description": "Cloud Function aggregated total cab bookings count"
+        },
+        "totalSpentInr": {
+          "type": "number",
+          "description": "Cloud Function aggregated total spend in INR"
+        },
+        "totalParcelsCount": {
+          "type": "integer",
+          "description": "Cloud Function aggregated total express parcel shipments"
+        },
+        "migratedFromLegacyId": {
+          "type": "string",
+          "description": "Optional legacy phone_* key migrated into this UID document"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version (1 for legacy docs, 2 for automated v2 docs)"
+        },
+        "deviceModel": {
+          "type": "string",
+          "description": "Phone model running Lunora Cab"
+        },
+        "networkCarrier": {
+          "type": "string",
+          "description": "Active cellular/Wi-Fi network operator"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Last known latitude"
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Last known longitude"
+        },
+        "currentAddress": {
+          "type": "string",
+          "description": "Customer pickup/home address"
+        },
+        "lastLocationUpdate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last location update"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "fullName", "mobileNumber", "membershipType", "hasCrown", "walletBalance", "createdAt", "updatedAt"]
+    },
+    "CloudBooking": {
+      "title": "CloudBooking",
+      "description": "Real-time cloud cab booking synced across customer devices and processed by Cloud Functions",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the booking creator"
+        },
+        "pnr": {
+          "type": "string",
+          "description": "Unique booking PNR code"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Passenger full name"
+        },
+        "customerMobile": {
+          "type": "string",
+          "description": "Passenger mobile number"
+        },
+        "routeFrom": {
+          "type": "string",
+          "description": "Origin city in Madhya Pradesh"
+        },
+        "routeTo": {
+          "type": "string",
+          "description": "Destination city in Madhya Pradesh"
+        },
+        "pickupPoint": {
+          "type": "string",
+          "description": "Exact pickup landmark"
+        },
+        "carId": {
+          "type": "string",
+          "description": "Canonical vehicle ID (CAR-WINDSOR-01, CAR-ERTIGA-02, CAR-DZIRE-03)"
+        },
+        "driverId": {
+          "type": "string",
+          "description": "Canonical driver ID (DRV-101, DRV-102, DRV-103)"
+        },
+        "carModel": {
+          "type": "string",
+          "description": "Vehicle model (MG Windsor EV, Maruti Suzuki Ertiga Altica, Swift Dzire)"
+        },
+        "seatNumbers": {
+          "type": "string",
+          "description": "Booked seat numbers"
+        },
+        "seatCount": {
+          "type": "integer",
+          "description": "Number of seats booked"
+        },
+        "totalFare": {
+          "type": "number",
+          "description": "Locked total fare in INR paid via PhonePe"
+        },
+        "phonePeUtr": {
+          "type": "string",
+          "description": "12-digit PhonePe transaction UTR"
+        },
+        "travelDate": {
+          "type": "string",
+          "description": "Scheduled travel date label"
+        },
+        "departureTime": {
+          "type": "string",
+          "description": "Scheduled departure slot"
+        },
+        "bookingStatus": {
+          "type": "string",
+          "enum": ["CONFIRMED", "IN_TRANSIT", "COMPLETED", "CANCELLED"],
+          "description": "Booking lifecycle status"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version (1 or 2)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "pnr",
+        "customerName",
+        "customerMobile",
+        "routeFrom",
+        "routeTo",
+        "pickupPoint",
+        "carModel",
+        "seatNumbers",
+        "seatCount",
+        "totalFare",
+        "phonePeUtr",
+        "bookingStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudParcel": {
+      "title": "CloudParcel",
+      "description": "Express parcel booking and real-time delivery status tracking",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the parcel sender"
+        },
+        "waybillNumber": {
+          "type": "string",
+          "description": "Unique parcel tracking waybill (e.g. LNR-WB-4920)"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Sender full name"
+        },
+        "senderPhone": {
+          "type": "string",
+          "description": "Sender mobile number"
+        },
+        "receiverName": {
+          "type": "string",
+          "description": "Receiver full name"
+        },
+        "receiverPhone": {
+          "type": "string",
+          "description": "Receiver mobile number"
+        },
+        "fromCity": {
+          "type": "string",
+          "description": "Origin city"
+        },
+        "toCity": {
+          "type": "string",
+          "description": "Destination city"
+        },
+        "pickupAddress": {
+          "type": "string",
+          "description": "Pickup address"
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "description": "Delivery address"
+        },
+        "category": {
+          "type": "string",
+          "description": "Parcel category"
+        },
+        "weightCategory": {
+          "type": "string",
+          "description": "Weight bracket"
+        },
+        "fare": {
+          "type": "number",
+          "description": "Parcel fare in INR"
+        },
+        "pickupOtp": {
+          "type": "string",
+          "description": "4-digit pickup verification OTP"
+        },
+        "deliveryOtp": {
+          "type": "string",
+          "description": "4-digit delivery verification OTP"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["BOOKED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+          "description": "Parcel lifecycle status"
+        },
+        "assignedCarId": {
+          "type": "string",
+          "description": "Canonical assigned vehicle ID"
+        },
+        "assignedCabPlate": {
+          "type": "string",
+          "description": "Assigned vehicle plate number"
+        },
+        "estimatedArrival": {
+          "type": "string",
+          "description": "Estimated delivery arrival window"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "waybillNumber",
+        "senderName",
+        "senderPhone",
+        "receiverName",
+        "receiverPhone",
+        "fromCity",
+        "toCity",
+        "pickupAddress",
+        "deliveryAddress",
+        "category",
+        "weightCategory",
+        "fare",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalyticsSummary": {
+      "title": "AnalyticsSummary",
+      "description": "Server-aggregated operational metrics maintained by Cloud Functions for zero-scan Owner dashboards",
+      "type": "object",
+      "properties": {
+        "summaryId": {
+          "type": "string",
+          "description": "Summary document ID (GLOBAL_METRICS or DAILY_YYYY-MM-DD)"
+        },
+        "totalBookings": {
+          "type": "integer",
+          "description": "Total bookings created"
+        },
+        "confirmedBookings": {
+          "type": "integer",
+          "description": "Currently confirmed bookings"
+        },
+        "inTransitBookings": {
+          "type": "integer",
+          "description": "Currently in-transit bookings"
+        },
+        "completedBookings": {
+          "type": "integer",
+          "description": "Completed trips count"
+        },
+        "cancelledBookings": {
+          "type": "integer",
+          "description": "Cancelled bookings count"
+        },
+        "totalRevenueInr": {
+          "type": "number",
+          "description": "Aggregated booking revenue in INR"
+        },
+        "totalParcels": {
+          "type": "integer",
+          "description": "Total express parcels"
+        },
+        "deliveredParcels": {
+          "type": "integer",
+          "description": "Delivered parcels count"
+        },
+        "windsorBookings": {
+          "type": "integer",
+          "description": "Bookings for MG Windsor EV"
+        },
+        "ertigaBookings": {
+          "type": "integer",
+          "description": "Bookings for Suzuki Ertiga"
+        },
+        "dzireBookings": {
+          "type": "integer",
+          "description": "Bookings for Swift Dzire"
+        },
+        "averageDriverRating": {
+          "type": "number",
+          "description": "Aggregated average driver rating"
+        },
+        "averageVehicleRating": {
+          "type": "number",
+          "description": "Aggregated average vehicle rating"
+        },
+        "feedbackCount": {
+          "type": "integer",
+          "description": "Total feedback submissions"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["summaryId", "totalBookings", "totalRevenueInr", "updatedAt"]
+    },
+    "PricingTariff": {
+      "title": "PricingTariff",
+      "description": "Live per-kilometer rates and seasonal surge multipliers controlled by Owner Authority",
+      "type": "object",
+      "properties": {
+        "tariffId": {
+          "type": "string",
+          "description": "Identifier for the tariff configuration (e.g. DEFAULT_TARIFF)"
+        },
+        "windsorPerKmRate": {
+          "type": "number",
+          "description": "MG Windsor EV per km rate (₹20.0/km)"
+        },
+        "dzirePerKmRate": {
+          "type": "number",
+          "description": "Swift Dzire per km rate (₹15.0/km)"
+        },
+        "alticaPerKmRate": {
+          "type": "number",
+          "description": "Altica/Ertiga 6-Seater per km rate (₹18.0/km)"
+        },
+        "fullCarMultiplier": {
+          "type": "number",
+          "description": "Full charter rate multiplier"
+        },
+        "seasonalMultiplier": {
+          "type": "number",
+          "description": "Owner seasonal surge multiplier (e.g. 1.0, 1.25)"
+        },
+        "seasonName": {
+          "type": "string",
+          "description": "Label for the active season"
+        },
+        "activeDestinationsCsv": {
+          "type": "string",
+          "description": "Comma-separated active cities"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Owner identifier who last modified tariff"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["tariffId", "windsorPerKmRate", "dzirePerKmRate", "alticaPerKmRate", "fullCarMultiplier", "seasonalMultiplier", "seasonName", "updatedAt"]
+    },
+    "FleetCar": {
+      "title": "FleetCar",
+      "description": "Live 3-vehicle fleet inventory, seat locks, and server-aggregated trip/rating metrics",
+      "type": "object",
+      "properties": {
+        "carId": {
+          "type": "string",
+          "description": "Canonical vehicle ID (CAR-WINDSOR-01, CAR-ERTIGA-02, CAR-DZIRE-03)"
+        },
+        "modelName": {
+          "type": "string",
+          "description": "Display model name (MG Windsor EV, Maruti Ertiga, Swift Dzire)"
+        },
+        "fleetType": {
+          "type": "string",
+          "description": "Fleet type enum name"
+        },
+        "plateNumber": {
+          "type": "string",
+          "description": "Vehicle registration plate"
+        },
+        "totalSeats": {
+          "type": "integer",
+          "description": "Total vehicle seat capacity"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether vehicle is visible and bookable by customers"
+        },
+        "blockedSeatsCsv": {
+          "type": "string",
+          "description": "Comma-separated blocked seats"
+        },
+        "completedTripsCount": {
+          "type": "integer",
+          "description": "Cloud Function aggregated completed trip count"
+        },
+        "averageRating": {
+          "type": "number",
+          "description": "Cloud Function aggregated average vehicle rating"
+        },
+        "ratingCount": {
+          "type": "integer",
+          "description": "Cloud Function aggregated rating count"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["carId", "modelName", "fleetType", "plateNumber", "totalSeats", "isActive", "blockedSeatsCsv", "updatedAt"]
+    },
+    "FleetDriver": {
+      "title": "FleetDriver",
+      "description": "Authorized 3-driver roster, GPS telemetry, and server-aggregated ratings",
+      "type": "object",
+      "properties": {
+        "driverId": {
+          "type": "string",
+          "description": "Canonical driver ID (DRV-101, DRV-102, DRV-103)"
+        },
+        "driverName": {
+          "type": "string",
+          "description": "Driver full name"
+        },
+        "driverPhone": {
+          "type": "string",
+          "description": "Driver mobile number"
+        },
+        "assignedCarId": {
+          "type": "string",
+          "description": "Assigned canonical car ID"
+        },
+        "assignedCarModel": {
+          "type": "string",
+          "description": "Assigned car model name"
+        },
+        "assignedPlateNumber": {
+          "type": "string",
+          "description": "Assigned car plate number"
+        },
+        "currentLocation": {
+          "type": "string",
+          "description": "Highway location landmark"
+        },
+        "dutyStatus": {
+          "type": "string",
+          "enum": ["ON_DUTY", "OFF_DUTY", "IN_TRANSIT"],
+          "description": "Duty status"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Current GPS latitude"
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Current GPS longitude"
+        },
+        "speedKmH": {
+          "type": "integer",
+          "description": "Current speed in km/h"
+        },
+        "headingDegrees": {
+          "type": "number",
+          "description": "Compass heading"
+        },
+        "completedTripsCount": {
+          "type": "integer",
+          "description": "Cloud Function aggregated completed trip count"
+        },
+        "averageRating": {
+          "type": "number",
+          "description": "Cloud Function aggregated driver rating"
+        },
+        "ratingCount": {
+          "type": "integer",
+          "description": "Cloud Function aggregated rating count"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["driverId", "driverName", "driverPhone", "assignedCarId", "assignedCarModel", "assignedPlateNumber", "currentLocation", "dutyStatus", "latitude", "longitude", "speedKmH", "headingDegrees", "updatedAt"]
+    },
+    "DiscountCoupon": {
+      "title": "DiscountCoupon",
+      "description": "Owner generated discount coupon codes redeemable by customers",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Coupon promo code"
+        },
+        "discountAmount": {
+          "type": "number",
+          "description": "Discount value"
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["FLAT_INR", "PERCENT"],
+          "description": "Discount type"
+        },
+        "description": {
+          "type": "string",
+          "description": "Coupon description"
+        },
+        "createdByOwner": {
+          "type": "string",
+          "description": "Owner ID or phone who issued coupon"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Active state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["code", "discountAmount", "discountType", "description", "createdByOwner", "isActive", "createdAt", "updatedAt"]
+    },
+    "TripFeedback": {
+      "title": "TripFeedback",
+      "description": "Customer ride ratings and comments triggering Cloud Function driver/vehicle rating aggregation",
+      "type": "object",
+      "properties": {
+        "feedbackId": {
+          "type": "string",
+          "description": "Unique feedback ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reviewer"
+        },
+        "bookingPnr": {
+          "type": "string",
+          "description": "Associated booking PNR"
+        },
+        "customerMobile": {
+          "type": "string",
+          "description": "Customer mobile number"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer name"
+        },
+        "driverId": {
+          "type": "string",
+          "description": "Canonical driver ID"
+        },
+        "driverName": {
+          "type": "string",
+          "description": "Driver name"
+        },
+        "carId": {
+          "type": "string",
+          "description": "Canonical vehicle ID"
+        },
+        "carModel": {
+          "type": "string",
+          "description": "Vehicle model"
+        },
+        "driverRating": {
+          "type": "integer",
+          "description": "Rating 1-5"
+        },
+        "vehicleRating": {
+          "type": "integer",
+          "description": "Rating 1-5"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Customer review text"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["feedbackId", "bookingPnr", "customerMobile", "customerName", "driverName", "carModel", "driverRating", "vehicleRating", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted Owner authority record for Lunora Cab",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Admin UID"
+        },
+        "ownerPhone": {
+          "type": "string",
+          "description": "Authorized owner phone (9926666309 or 9926731515)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["userId", "ownerPhone", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Multi-role real-time notification targeting Owners, Customers, Drivers, or Broadcast ALL",
+      "type": "object",
+      "properties": {
+        "notificationId": {
+          "type": "string",
+          "description": "Unique notification document ID"
+        },
+        "recipientRole": {
+          "type": "string",
+          "enum": ["USER", "OWNER", "DRIVER", "ALL"],
+          "description": "Target audience role"
+        },
+        "targetUserId": {
+          "type": "string",
+          "description": "Specific Firebase Auth UID when targeting a customer, else empty"
+        },
+        "targetDriverId": {
+          "type": "string",
+          "enum": ["", "DRV-101", "DRV-102", "DRV-103"],
+          "description": "Canonical driver ID when targeting a specific driver, else empty"
+        },
+        "targetPhone": {
+          "type": "string",
+          "description": "Optional target phone number"
+        },
+        "title": {
+          "type": "string",
+          "description": "Notification headline"
+        },
+        "body": {
+          "type": "string",
+          "description": "Notification message body"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BOOKING", "PARCEL", "DRIVER_STATUS", "OWNER_ALERT", "FEEDBACK", "BROADCAST"],
+          "description": "Notification category"
+        },
+        "relatedRef": {
+          "type": "string",
+          "description": "Associated PNR, waybill, driver ID, or feedback ID"
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether notification has been marked as read"
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID or SYSTEM_CF"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["SYSTEM", "OWNER", "USER", "DRIVER"],
+          "description": "Originating role"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["notificationId", "recipientRole", "title", "body", "category", "isRead", "createdByUid", "senderRole", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Per-user profile, RBAC metadata, server-aggregated counts, and live telemetry"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "CloudBooking",
+      "description": "Cloud cab bookings scoped to owner/creator with automatic Cloud Function aggregation & seat release"
+    },
+    "/parcels/{parcelId}": {
+      "schema": "CloudParcel",
+      "description": "Express courier parcel shipments with real-time delivery tracking"
+    },
+    "/analytics_summary/{summaryId}": {
+      "schema": "AnalyticsSummary",
+      "description": "Server-aggregated operational KPIs maintained by Cloud Functions"
+    },
+    "/pricing_tariffs/{tariffId}": {
+      "schema": "PricingTariff",
+      "description": "Live per-kilometer tariffs, full car rates, and seasonal multipliers managed by verified Owners"
+    },
+    "/fleet_cars/{carId}": {
+      "schema": "FleetCar",
+      "description": "Strict 3-vehicle fleet inventory and blocked seats synced to all devices"
+    },
+    "/fleet_drivers/{driverId}": {
+      "schema": "FleetDriver",
+      "description": "Strict 3-driver roster, vehicle assignment, and real-time GPS telemetry"
+    },
+    "/discount_coupons/{couponId}": {
+      "schema": "DiscountCoupon",
+      "description": "Promotional discount codes generated by Owners and validated by customers"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "TripFeedback",
+      "description": "Customer ride ratings and feedback triggering server rating aggregation"
+    },
+    "/admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Read-only admin registry for RBAC owner authority verification"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Role-targeted and broadcast notifications for Owners, Customers, and Drivers"
+    }
+  }
+}

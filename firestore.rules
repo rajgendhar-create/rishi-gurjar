@@ -1,0 +1,505 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasVerifiedOwnerEmail() {
+      return 'email' in request.auth.token &&
+             request.auth.token.get('email_verified', false) == true &&
+             request.auth.token.email in [
+               'rajgendhar@gmail.com',
+               'raigendhar@gmail.com',
+               'rg6792490@gmail.com',
+               'admin@lunoracab.com'
+             ];
+    }
+
+    function hasVerifiedOwnerPhone() {
+      return 'phone_number' in request.auth.token &&
+             request.auth.token.phone_number in [
+               '+919926666309',
+               '+919926731515'
+             ];
+    }
+
+    // Strict Role-Based Access Control (RBAC): Verified Owner / Admin only.
+    // Never trusts client-supplied payload fields like `updatedBy` or `role`.
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.uid in ['owner_9926666309', 'owner_9926731515', 'owner_rajgendhar', 'owner_admin'] ||
+        hasVerifiedOwnerEmail() ||
+        hasVerifiedOwnerPhone()
+      );
+    }
+
+    // Driver RBAC: verified phone or assigned driver UID (or Admin override)
+    function isAuthorizedDriver() {
+      return isAdmin() || (
+        isSignedIn() && (
+          ('phone_number' in request.auth.token &&
+           request.auth.token.phone_number in ['+919826112233', '+919826223344', '+919826334455', '+919926666309', '+919926731515']) ||
+          request.auth.uid in ['DRV-101', 'DRV-102', 'DRV-103']
+        )
+      );
+    }
+
+    // Validation helper for UserProfile (backward-compatible with v1 documents)
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 15 &&
+             data.membershipType in ['NONE', 'YEARLY', 'LIFETIME'] &&
+             data.hasCrown is bool &&
+             data.walletBalance is number && data.walletBalance >= 0 &&
+             (!('role' in data) || data.role in ['CUSTOMER', 'DRIVER', 'OWNER']) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('emergencyContactName' in data) || (data.emergencyContactName is string && data.emergencyContactName.size() <= 100)) &&
+             (!('emergencyContactPhone' in data) || (data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 20)) &&
+             (!('emergencyContactRelation' in data) || (data.emergencyContactRelation is string && data.emergencyContactRelation.size() <= 40)) &&
+             (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 100)) &&
+             (!('networkCarrier' in data) || (data.networkCarrier is string && data.networkCarrier.size() <= 60)) &&
+             (!('latitude' in data) || data.latitude is number) &&
+             (!('longitude' in data) || data.longitude is number) &&
+             (!('currentAddress' in data) || (data.currentAddress is string && data.currentAddress.size() <= 250)) &&
+             (!('totalBookingsCount' in data) || (data.totalBookingsCount is int && data.totalBookingsCount >= 0)) &&
+             (!('totalSpentInr' in data) || (data.totalSpentInr is number && data.totalSpentInr >= 0)) &&
+             (!('totalParcelsCount' in data) || (data.totalParcelsCount is int && data.totalParcelsCount >= 0)) &&
+             (!('migratedFromLegacyId' in data) || (data.migratedFromLegacyId is string && data.migratedFromLegacyId.size() <= 128)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             (!('lastLocationUpdate' in data) || (data.lastLocationUpdate is timestamp && data.lastLocationUpdate <= request.time)) &&
+             (!('createdAt' in data) || (data.createdAt is timestamp && data.createdAt <= request.time)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for CloudBooking (backward-compatible with v1 documents)
+    function isValidCloudBooking(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.pnr is string && data.pnr.size() >= 3 && data.pnr.size() <= 40 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.customerMobile is string && data.customerMobile.size() >= 10 && data.customerMobile.size() <= 15 &&
+             data.routeFrom is string && data.routeFrom.size() >= 2 && data.routeFrom.size() <= 60 &&
+             data.routeTo is string && data.routeTo.size() >= 2 && data.routeTo.size() <= 60 &&
+             data.pickupPoint is string && data.pickupPoint.size() >= 2 && data.pickupPoint.size() <= 150 &&
+             data.carModel is string && data.carModel.size() >= 2 && data.carModel.size() <= 80 &&
+             data.seatNumbers is string && data.seatNumbers.size() >= 1 && data.seatNumbers.size() <= 80 &&
+             data.seatCount is int && data.seatCount >= 1 && data.seatCount <= 6 &&
+             data.totalFare is number && data.totalFare >= 0 &&
+             data.phonePeUtr is string && data.phonePeUtr.size() >= 6 && data.phonePeUtr.size() <= 40 &&
+             data.bookingStatus in ['CONFIRMED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'] &&
+             (!('carId' in data) || data.carId in ['', 'CAR-WINDSOR-01', 'CAR-ERTIGA-02', 'CAR-DZIRE-03']) &&
+             (!('driverId' in data) || data.driverId in ['', 'DRV-101', 'DRV-102', 'DRV-103']) &&
+             (!('travelDate' in data) || (data.travelDate is string && data.travelDate.size() <= 60)) &&
+             (!('departureTime' in data) || (data.departureTime is string && data.departureTime.size() <= 30)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for CloudParcel
+    function isValidCloudParcel(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.waybillNumber is string && data.waybillNumber.size() >= 4 && data.waybillNumber.size() <= 40 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+             data.senderPhone is string && data.senderPhone.size() >= 10 && data.senderPhone.size() <= 15 &&
+             data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 100 &&
+             data.receiverPhone is string && data.receiverPhone.size() >= 10 && data.receiverPhone.size() <= 15 &&
+             data.fromCity is string && data.fromCity.size() >= 2 && data.fromCity.size() <= 60 &&
+             data.toCity is string && data.toCity.size() >= 2 && data.toCity.size() <= 60 &&
+             data.pickupAddress is string && data.pickupAddress.size() >= 2 && data.pickupAddress.size() <= 200 &&
+             data.deliveryAddress is string && data.deliveryAddress.size() >= 2 && data.deliveryAddress.size() <= 200 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+             data.weightCategory is string && data.weightCategory.size() >= 2 && data.weightCategory.size() <= 40 &&
+             data.fare is number && data.fare >= 0 &&
+             data.status in ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'] &&
+             (!('pickupOtp' in data) || (data.pickupOtp is string && data.pickupOtp.size() <= 10)) &&
+             (!('deliveryOtp' in data) || (data.deliveryOtp is string && data.deliveryOtp.size() <= 10)) &&
+             (!('assignedCarId' in data) || data.assignedCarId in ['', 'CAR-WINDSOR-01', 'CAR-ERTIGA-02', 'CAR-DZIRE-03']) &&
+             (!('assignedCabPlate' in data) || (data.assignedCabPlate is string && data.assignedCabPlate.size() <= 30)) &&
+             (!('estimatedArrival' in data) || (data.estimatedArrival is string && data.estimatedArrival.size() <= 60)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for AnalyticsSummary
+    function isValidAnalyticsSummary(data) {
+      return data.summaryId is string && data.summaryId.size() >= 1 && data.summaryId.size() <= 64 &&
+             data.totalBookings is int && data.totalBookings >= 0 &&
+             data.totalRevenueInr is number && data.totalRevenueInr >= 0 &&
+             (!('confirmedBookings' in data) || (data.confirmedBookings is int && data.confirmedBookings >= 0)) &&
+             (!('inTransitBookings' in data) || (data.inTransitBookings is int && data.inTransitBookings >= 0)) &&
+             (!('completedBookings' in data) || (data.completedBookings is int && data.completedBookings >= 0)) &&
+             (!('cancelledBookings' in data) || (data.cancelledBookings is int && data.cancelledBookings >= 0)) &&
+             (!('totalParcels' in data) || (data.totalParcels is int && data.totalParcels >= 0)) &&
+             (!('deliveredParcels' in data) || (data.deliveredParcels is int && data.deliveredParcels >= 0)) &&
+             (!('windsorBookings' in data) || (data.windsorBookings is int && data.windsorBookings >= 0)) &&
+             (!('ertigaBookings' in data) || (data.ertigaBookings is int && data.ertigaBookings >= 0)) &&
+             (!('dzireBookings' in data) || (data.dzireBookings is int && data.dzireBookings >= 0)) &&
+             (!('averageDriverRating' in data) || (data.averageDriverRating is number && data.averageDriverRating >= 0 && data.averageDriverRating <= 5)) &&
+             (!('averageVehicleRating' in data) || (data.averageVehicleRating is number && data.averageVehicleRating >= 0 && data.averageVehicleRating <= 5)) &&
+             (!('feedbackCount' in data) || (data.feedbackCount is int && data.feedbackCount >= 0)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for PricingTariff
+    function isValidPricingTariff(data) {
+      return data.tariffId is string && data.tariffId.size() >= 1 && data.tariffId.size() <= 64 &&
+             data.windsorPerKmRate is number && data.windsorPerKmRate > 0 &&
+             data.dzirePerKmRate is number && data.dzirePerKmRate > 0 &&
+             data.alticaPerKmRate is number && data.alticaPerKmRate > 0 &&
+             data.fullCarMultiplier is number && data.fullCarMultiplier > 0 &&
+             data.seasonalMultiplier is number && data.seasonalMultiplier > 0 &&
+             data.seasonName is string && data.seasonName.size() >= 1 && data.seasonName.size() <= 60 &&
+             (!('activeDestinationsCsv' in data) || (data.activeDestinationsCsv is string && data.activeDestinationsCsv.size() <= 500)) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 64)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for FleetCar (Strictly restricted to the 3 official vehicles)
+    function isValidFleetCar(data) {
+      return data.carId in ['CAR-WINDSOR-01', 'CAR-ERTIGA-02', 'CAR-DZIRE-03'] &&
+             data.modelName is string && data.modelName.size() >= 2 && data.modelName.size() <= 100 &&
+             data.fleetType is string && data.fleetType.size() >= 2 && data.fleetType.size() <= 60 &&
+             data.plateNumber is string && data.plateNumber.size() >= 4 && data.plateNumber.size() <= 30 &&
+             data.totalSeats is int && data.totalSeats >= 1 && data.totalSeats <= 12 &&
+             data.isActive is bool &&
+             data.blockedSeatsCsv is string && data.blockedSeatsCsv.size() <= 120 &&
+             (!('completedTripsCount' in data) || (data.completedTripsCount is int && data.completedTripsCount >= 0)) &&
+             (!('averageRating' in data) || (data.averageRating is number && data.averageRating >= 0 && data.averageRating <= 5)) &&
+             (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 64)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for FleetDriver (Strictly restricted to the 3 authorized drivers)
+    function isValidFleetDriver(data) {
+      return data.driverId in ['DRV-101', 'DRV-102', 'DRV-103'] &&
+             data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 80 &&
+             data.driverPhone is string && data.driverPhone.size() >= 10 && data.driverPhone.size() <= 15 &&
+             data.assignedCarId in ['CAR-WINDSOR-01', 'CAR-ERTIGA-02', 'CAR-DZIRE-03'] &&
+             data.assignedCarModel is string && data.assignedCarModel.size() >= 2 && data.assignedCarModel.size() <= 80 &&
+             data.assignedPlateNumber is string && data.assignedPlateNumber.size() >= 4 && data.assignedPlateNumber.size() <= 30 &&
+             data.currentLocation is string && data.currentLocation.size() >= 2 && data.currentLocation.size() <= 120 &&
+             data.dutyStatus in ['ON_DUTY', 'OFF_DUTY', 'IN_TRANSIT'] &&
+             data.latitude is number &&
+             data.longitude is number &&
+             data.speedKmH is int && data.speedKmH >= 0 && data.speedKmH <= 200 &&
+             data.headingDegrees is number &&
+             (!('completedTripsCount' in data) || (data.completedTripsCount is int && data.completedTripsCount >= 0)) &&
+             (!('averageRating' in data) || (data.averageRating is number && data.averageRating >= 0 && data.averageRating <= 5)) &&
+             (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 64)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for DiscountCoupon
+    function isValidDiscountCoupon(data) {
+      return data.code is string && data.code.size() >= 3 && data.code.size() <= 30 &&
+             data.discountAmount is number && data.discountAmount > 0 &&
+             data.discountType in ['FLAT_INR', 'PERCENT'] &&
+             data.description is string && data.description.size() <= 200 &&
+             data.createdByOwner is string && data.createdByOwner.size() <= 64 &&
+             data.isActive is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation helper for TripFeedback
+    function isValidTripFeedback(data) {
+      return data.feedbackId is string && data.feedbackId.size() >= 1 && data.feedbackId.size() <= 64 &&
+             data.bookingPnr is string && data.bookingPnr.size() >= 3 && data.bookingPnr.size() <= 40 &&
+             data.customerMobile is string && data.customerMobile.size() >= 10 && data.customerMobile.size() <= 15 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 80 &&
+             data.carModel is string && data.carModel.size() >= 1 && data.carModel.size() <= 80 &&
+             data.driverRating is int && data.driverRating >= 1 && data.driverRating <= 5 &&
+             data.vehicleRating is int && data.vehicleRating >= 1 && data.vehicleRating <= 5 &&
+             (!('userId' in data) || (data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128)) &&
+             (!('carId' in data) || data.carId in ['', 'CAR-WINDSOR-01', 'CAR-ERTIGA-02', 'CAR-DZIRE-03']) &&
+             (!('driverId' in data) || data.driverId in ['', 'DRV-101', 'DRV-102', 'DRV-103']) &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() <= 500)) &&
+             (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // Validation helper for Notification
+    function isValidNotification(data) {
+      return data.notificationId is string && data.notificationId.size() >= 1 && data.notificationId.size() <= 128 &&
+             data.recipientRole in ['USER', 'OWNER', 'DRIVER', 'ALL'] &&
+             (!('targetUserId' in data) || (data.targetUserId is string && data.targetUserId.size() <= 128)) &&
+             (!('targetDriverId' in data) || data.targetDriverId in ['', 'DRV-101', 'DRV-102', 'DRV-103']) &&
+             (!('targetPhone' in data) || (data.targetPhone is string && data.targetPhone.size() <= 20)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.category in ['BOOKING', 'PARCEL', 'DRIVER_STATUS', 'OWNER_ALERT', 'FEEDBACK', 'BROADCAST'] &&
+             (!('relatedRef' in data) || (data.relatedRef is string && data.relatedRef.size() <= 80)) &&
+             data.isRead is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.senderRole in ['SYSTEM', 'OWNER', 'USER', 'DRIVER'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // /users/{userId} - Strict PII isolation + RBAC role protection + backward compatibility
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       'createdAt' in incoming() &&
+                       (
+                         (request.auth.uid == userId &&
+                          incoming().userId == request.auth.uid &&
+                          (!('role' in incoming()) || incoming().role == 'CUSTOMER') &&
+                          !('isAdmin' in incoming()) &&
+                          !('totalBookingsCount' in incoming()) &&
+                          !('totalSpentInr' in incoming()) &&
+                          !('totalParcelsCount' in incoming())) ||
+                         isAdmin()
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && (
+                         isAdmin() ||
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'fullName', 'mobileNumber', 'email',
+                            'emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation',
+                            'membershipType', 'hasCrown',
+                            'walletBalance', 'deviceModel', 'networkCarrier', 'latitude',
+                            'longitude', 'currentAddress', 'lastLocationUpdate',
+                            'migratedFromLegacyId', 'schemaVersion', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // /bookings/{bookingId}
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'pnr', 'customerName', 'customerMobile',
+                         'routeFrom', 'routeTo', 'pickupPoint', 'carModel',
+                         'seatNumbers', 'seatCount', 'totalFare', 'phonePeUtr',
+                         'bookingStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'pnr', 'customerName', 'customerMobile',
+                         'routeFrom', 'routeTo', 'pickupPoint', 'carId', 'driverId',
+                         'carModel', 'seatNumbers', 'seatCount', 'totalFare',
+                         'phonePeUtr', 'travelDate', 'departureTime',
+                         'bookingStatus', 'schemaVersion', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudBooking(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       isValidCloudBooking(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().pnr == existing().pnr &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().userId == request.auth.uid &&
+                          !(existing().bookingStatus in ['COMPLETED', 'CANCELLED']) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['bookingStatus', 'phonePeUtr', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // /parcels/{parcelId} - Express courier parcel delivery tracking
+    match /parcels/{parcelId} {
+      allow get: if isSignedIn() && isValidId(parcelId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(parcelId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'waybillNumber', 'senderName', 'senderPhone',
+                         'receiverName', 'receiverPhone', 'fromCity', 'toCity',
+                         'pickupAddress', 'deliveryAddress', 'category',
+                         'weightCategory', 'fare', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'waybillNumber', 'senderName', 'senderPhone',
+                         'receiverName', 'receiverPhone', 'fromCity', 'toCity',
+                         'pickupAddress', 'deliveryAddress', 'category', 'weightCategory',
+                         'fare', 'pickupOtp', 'deliveryOtp', 'status',
+                         'assignedCarId', 'assignedCabPlate', 'estimatedArrival',
+                         'schemaVersion', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudParcel(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(parcelId) &&
+                       isValidCloudParcel(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().waybillNumber == existing().waybillNumber &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().userId == request.auth.uid &&
+                          !(existing().status in ['DELIVERED', 'CANCELLED']) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(parcelId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // /analytics_summary/{summaryId} - Cloud Function aggregated operational metrics
+    match /analytics_summary/{summaryId} {
+      allow get: if isSignedIn() && isValidId(summaryId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create, update: if isSignedIn() && isAdmin() && isValidId(summaryId) && isValidAnalyticsSummary(incoming());
+      allow delete: if false;
+    }
+
+    // /pricing_tariffs/{tariffId}
+    match /pricing_tariffs/{tariffId} {
+      allow get: if isValidId(tariffId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(tariffId) && isValidPricingTariff(incoming());
+      allow delete: if isAdmin() && isValidId(tariffId);
+    }
+
+    // /fleet_cars/{carId}
+    match /fleet_cars/{carId} {
+      allow get: if isValidId(carId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(carId) && isValidFleetCar(incoming());
+      allow update: if isSignedIn() && isValidId(carId) && isValidFleetCar(incoming()) && (
+        isAdmin() ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['blockedSeatsCsv', 'isActive', 'updatedAt'])
+      );
+      allow delete: if isAdmin() && isValidId(carId);
+    }
+
+    // /fleet_drivers/{driverId}
+    match /fleet_drivers/{driverId} {
+      allow get: if isValidId(driverId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(driverId) && isValidFleetDriver(incoming());
+      allow update: if isSignedIn() && isValidId(driverId) && isValidFleetDriver(incoming()) && (
+        isAdmin() ||
+        (isAuthorizedDriver() &&
+         incoming().diff(existing()).affectedKeys().hasOnly([
+           'currentLocation', 'dutyStatus', 'latitude', 'longitude', 'speedKmH', 'headingDegrees', 'updatedAt'
+         ]))
+      );
+      allow delete: if isAdmin() && isValidId(driverId);
+    }
+
+    // /discount_coupons/{couponId}
+    match /discount_coupons/{couponId} {
+      allow get: if isValidId(couponId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(couponId) && isValidDiscountCoupon(incoming());
+      allow delete: if isAdmin() && isValidId(couponId);
+    }
+
+    // /feedback/{feedbackId}
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId);
+      allow list: if true;
+      allow create: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       isValidTripFeedback(incoming()) &&
+                       (!('userId' in incoming()) || incoming().userId == request.auth.uid);
+      allow update, delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // /admins/{adminId} - Strictly read-only for self/admins, never writable by clients
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // /notifications/{notificationId} - Multi-role notifications for Owners, Users, and Drivers
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (
+        isAdmin() ||
+        resource.data.recipientRole == 'ALL' ||
+        resource.data.targetUserId == request.auth.uid ||
+        resource.data.targetUserId == 'BROADCAST_USERS' ||
+        (isAuthorizedDriver() && resource.data.recipientRole == 'DRIVER')
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.recipientRole == 'ALL' ||
+        resource.data.targetUserId == request.auth.uid ||
+        resource.data.targetUserId == 'BROADCAST_USERS' ||
+        (isAuthorizedDriver() && resource.data.recipientRole == 'DRIVER')
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       isValidNotification(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().isRead == false &&
+                       (
+                         isAdmin() ||
+                         (incoming().recipientRole in ['OWNER', 'DRIVER'] && incoming().senderRole in ['USER', 'DRIVER']) ||
+                         (incoming().targetUserId == request.auth.uid && incoming().recipientRole == 'USER' && incoming().senderRole in ['SYSTEM', 'USER'])
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       isValidNotification(incoming()) &&
+                       incoming().notificationId == existing().notificationId &&
+                       incoming().recipientRole == existing().recipientRole &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           (existing().recipientRole == 'ALL' ||
+                            existing().targetUserId == request.auth.uid ||
+                            existing().targetUserId == 'BROADCAST_USERS' ||
+                            (isAuthorizedDriver() && existing().recipientRole == 'DRIVER')) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+  }
+}
